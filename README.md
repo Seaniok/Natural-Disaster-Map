@@ -1,95 +1,83 @@
 # 🌍 Natural Disaster Tracker
 
-A web app that fetches real-time natural disaster data from **NASA** and **NOAA** public APIs, stores it in a local SQLite database, and displays it on an interactive world map.
+A web app that collects earthquakes, tsunamis, volcanic eruptions and wildfires from the past year from **USGS**, **NOAA** and **NASA**, stores them in a local SQLite database, and shows them on an interactive 3D globe.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?style=flat-square)
 ![Flask](https://img.shields.io/badge/Flask-3.x-lightgrey?style=flat-square)
-![Plotly](https://img.shields.io/badge/Plotly-Express-purple?style=flat-square)
+![MapLibre](https://img.shields.io/badge/Map-MapLibre%20GL-2a6?style=flat-square)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-orange?style=flat-square)
 
 ---
 
 ## What it does
 
-- Pulls earthquake, tsunami, volcano, and wildfire events from NASA EONET and NOAA NGDC
-- Saves all events to a local SQLite database with deduplication (no repeated entries on refresh)
-- Renders an interactive globe map using Plotly Express — colored by disaster type, sized by magnitude
-- Shows a sidebar with live stats and a list of recent events
+- Fetches events from three public APIs in parallel and saves them to SQLite without duplicates
+- Shows them on a globe you can spin and zoom, coloured by type and sized by how severe they were
+- Filters by type, time range (7 days to a year) and place name, with no page reloads
+- Lists events newest first or strongest first; clicking one flies the map to it and opens its details
+- A small chart shows how many events happened each week
+- On load, the past year plays forward so events appear in the order they happened
 
 ---
 
-## Data Sources
+## Data sources
 
 | Source | Data |
 |---|---|
-| [NASA EONET v3](https://eonet.gsfc.nasa.gov/docs/v3) | Wildfires |
-| [NOAA NGDC](https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1) | Earthquakes, Tsunamis, Volcanoes |
+| [USGS Earthquake Catalog](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquakes of magnitude 5.0 and above, past 365 days |
+| [NOAA NCEI Hazard Service](https://www.ngdc.noaa.gov/hazel/) | Tsunamis and volcanic eruptions, this year and last |
+| [NASA EONET v3](https://eonet.gsfc.nasa.gov/docs/v3) | Wildfires active in the past 180 days (prescribed burns excluded) |
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
 project/
-├── app.py                  # Flask app — routes and map generation
-├── disasters.db            # SQLite database (auto-created on first run)
+├── app.py                    # Flask app: page + JSON API
 ├── modules/
-│   ├── fetch_data.py       # API fetching and data conversion
-│   ├── nasa_api.py         # NASA endpoint config
-│   ├── noaa_api.py         # NOAA endpoint config
-│   ├── natural_disaster.py # NaturalDisaster data class
-│   └── database.py         # DB init, read, write
-├── templates/
-│   └── index.html          # Jinja2 template
-└── static/
-    └── style.css           # Styles
+│   ├── natural_disaster.py   # NaturalDisaster dataclass (one shape for every source)
+│   ├── sources.py            # fetching + converting USGS, NOAA and NASA data
+│   └── database.py           # SQLite schema, saving, reading
+├── templates/index.html      # page layout
+├── static/
+│   ├── app.js                # map, filters, chart, list, updating
+│   └── style.css             # styles
+├── tests/test_app.py         # offline tests (no network needed)
+├── instance/disasters.db     # created automatically, not in git
+├── requirements.txt
+└── requirements-dev.txt
 ```
 
 ---
 
-## Getting Started
+## Getting started
 
-**1. Clone the repo**
 ```bash
-git clone https://github.com/your-username/disaster-tracker.git
-cd disaster-tracker
-```
-
-**2. Install dependencies**
-```bash
-pip install flask requests plotly pandas
-```
-
-**3. Run the app**
-```bash
+python3 -m venv .venv               # needs Python 3.10 or newer
+source .venv/bin/activate
+pip install -r requirements.txt
 python app.py
 ```
 
-**4. Open in browser**
-```
-http://localhost:5000
-```
+Open http://127.0.0.1:5000. On the first run the app downloads data by itself (about 30 seconds, NASA is slow). After that, select **Update data** whenever you want fresh events.
 
-**5. Fetch data**
+### Tests
 
-Click the **↓ Fetch Data** button on the page. The app will pull current year events from NASA and NOAA and save them to the database. You can click it again at any time — duplicates are automatically skipped.
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ---
 
 ## How it works
 
-1. `fetch_data()` sends GET requests to NASA and NOAA with the current year as a filter
-2. `convert()` maps each raw API response to a `NaturalDisaster` object, detecting event type by the fields present in the response
-3. `save_disasters()` writes new events to SQLite, skipping any that already exist (matched by title + date)
-4. On page load, Flask reads from the database, builds a Plotly scatter geo map server-side, and injects the HTML into the template
-5. The page has no client-side JavaScript — everything is rendered by Python on the server
-
----
-
-## Requirements
-
-- Python 3.10+
-- flask
-- requests
-- plotly
-- pandas
+1. `POST /api/refresh` calls `sources.fetch_all()`, which queries USGS, NOAA and NASA at the same time (with timeouts).
+2. Each `parse_*` function turns the raw JSON into `NaturalDisaster` objects with:
+   - an ISO date (`2026-03-08T14:02:00Z`) so events from every source sort correctly
+   - a readable strength (`M 6.3`, `VEI 2`, `Wave 1.2 m`, `5,287 ha burned`)
+   - a `severity` from 0 to 1 that makes different event types comparable on the map; events with deaths are never shown as minor
+3. `database.save_events()` inserts new events and updates existing ones (matched by source + id), and returns how many were new.
+4. `GET /api/events` returns the past year as JSON. All filtering happens in the browser, so it's instant.
+5. If one source fails, the others still update and the page says which one didn't respond.
