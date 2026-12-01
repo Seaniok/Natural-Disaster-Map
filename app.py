@@ -42,4 +42,5 @@ def create_app(db_path: str | None = None, fetch_all=sources.fetch_all) -> Flask
 
 
 if __name__ == "__main__":
-    create_app().run(debug=os.environ.get("FLASK_DEBUG") == "1")
+    # 5001, not Flask's default 5000: on macOS the AirPlay Receiver already listens on 5000.
+    create_app().run(port=int(os.environ.get("PORT", 5001)), debug=os.environ.get("FLASK_DEBUG") == "1")

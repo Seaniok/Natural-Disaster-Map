@@ -7,6 +7,8 @@ A web app that collects earthquakes, tsunamis, volcanic eruptions and wildfires 
 ![MapLibre](https://img.shields.io/badge/Map-MapLibre%20GL-2a6?style=flat-square)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-orange?style=flat-square)
 
+![Natural Disaster Tracker: a globe with the past year's earthquakes, tsunamis and wildfires, next to a panel with filters, a weekly chart and the event list](docs/screenshot.png)
+
 ---
 
 ## What it does
@@ -44,6 +46,7 @@ project/
 │   ├── app.js                # map, filters, chart, list, updating
 │   └── style.css             # styles
 ├── tests/test_app.py         # offline tests (no network needed)
+├── docs/screenshot.png       # image used in this README
 ├── instance/disasters.db     # created automatically, not in git
 ├── requirements.txt
 └── requirements-dev.txt
@@ -54,13 +57,15 @@ project/
 ## Getting started
 
 ```bash
+git clone https://github.com/Seaniok/Natural-Disasters-Web-App.git
+cd Natural-Disasters-Web-App
 python3 -m venv .venv               # needs Python 3.10 or newer
 source .venv/bin/activate
 pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000. On the first run the app downloads data by itself (about 30 seconds, NASA is slow). After that, select **Update data** whenever you want fresh events.
+Open http://127.0.0.1:5001. (The app uses port 5001 because on macOS the AirPlay Receiver already takes 5000; set `PORT` to change it.) On the first run the app downloads data by itself (about 30 seconds, NASA is slow). After that, select **Update data** whenever you want fresh events.
 
 ### Tests
 
